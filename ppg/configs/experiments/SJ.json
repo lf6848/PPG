@@ -1,0 +1,20 @@
+{
+  "id": "SJ",
+  "task": "rr",
+  "detector": "ims",
+  "flat": false,
+  "recovery": false,
+  "channels": [
+    "RIAV",
+    "RIIV",
+    "RIFV"
+  ],
+  "parameters": {
+    "window_s": 32,
+    "step_s": 1,
+    "lower_hz": 0.067,
+    "upper_hz": 1.08
+  },
+  "fusion": "spectral",
+  "weight": "jitter"
+}

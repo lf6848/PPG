@@ -1,0 +1,85 @@
+# 实验配置与扩展方法
+
+[首页](../README.md) · [算法清单](algorithms.md) · [验证结果](validation.md)
+
+## 18 套配置
+
+[论文路径](../ppg/configs/papers) 只放 HR 和 B。[实验目录](../ppg/configs/experiments) 放已有改进和跨路径组合。预设名与 JSON 文件名一致。
+
+| ID | 预处理与检测 | 估计与融合 |
+|---|---|---|
+| HR | MSPTD，课程质量协议 | 中幅点，8 秒 HR，1 Hz 查询 |
+| B | IMS | 三路 FFT 最高峰，Smart Fusion |
+| F | IMS + 原始平线保护 | 同 B |
+| R | IMS + 拒绝候选回补 | 同 B |
+| FR | IMS + F + R | 同 B |
+| C | IMS | FFT 多候选一致性 |
+| FC | IMS + F | 同 C |
+| RC | IMS + R | 同 C |
+| FRC | IMS + F + R | 同 C |
+| S0 | IMS | 归一化谱等权 |
+| SP | IMS | 谱峰突出度加权 |
+| SE | IMS | 频谱能量集中度加权 |
+| SA | IMS | 自相关周期性加权 |
+| SI | IMS | 间期质量加权 |
+| ST | IMS | 频率时间稳定性加权 |
+| SJ | IMS | 峰位扰动稳定性加权 |
+| SQ | IMS | 复合 RQI 加权 |
+| MSPTD_RR | MSPTD，课程质量协议 | 三路 FFT 最高峰，Smart Fusion，实验性 |
+
+S 系列均沿用 B 的 IMS 心搏，完整功率谱与六项质量分数可在同批次复用。MSPTD_RR 用滤波波形检测，在保留基线的 100 Hz 重采样波形读取峰谷幅值，将外窗排除区间传给提取层。这个实验同时改变了采样率和质量协议，不能把差值全归因于检测器。
+
+## 增加实验
+
+复制一份配置并换 ID。例如将下列内容存为 `riiv_only.json`，运行 `python -m ppg B riiv_only.json` 即可比较单路和三路。
+
+```json
+{
+  "id": "RIIV_only",
+  "task": "rr",
+  "detector": "ims",
+  "flat": false,
+  "recovery": false,
+  "channels": ["RIIV"],
+  "parameters": {"window_s": 32, "step_s": 1, "lower_hz": 0.067, "upper_hz": 1.08},
+  "fusion": "mean"
+}
+```
+
+- RR 的 `parameters` 可覆盖 [默认设置](../ppg/core/settings.py)。采样网格按复现协议固定。`smart` 和 `candidates` 至少需要两个通路。`mean` 支持单路。`spectral` 接受 `weight`，可选 `rqi` 参数见 [SpectralQuality](../ppg/quality/assess.py)。
+- MSPTD 自带外窗排除，关闭 IMS 专用的 `flat` 和 `recovery`。HR 需要足够长的整秒记录，演示使用 96 秒，原课件使用 480 秒。HR 可指定 `grid_fs` 为 1 或 50。
+- 增加调制通路时实现 `(beats, times, grid, fs) → ndarray`，在 [CHANNELS](../ppg/extraction/modulation.py) 登记并指定单位。替换估计器时返回 [EstimationResult](../ppg/core/types.py)，保持窗口、通路和频率单位一致。新的权重公式单独放在 [weights.py](../ppg/fusion/weights.py)。
+- 直接从原始波形提取呼吸信号时，可自行构造 `ExtractionResult` 调用 `ppg.estimation.fft.estimate`，绕过心搏检测。当前 CLI 预设只包含逐搏通路。AR、VMD 和 OSA 事件检测尚未接入。
+
+## 中间结果
+
+| 文件 | 用途 |
+|---|---|
+| `config.json`、`run.json` | 配置、处理参数、记录与代码摘要、各阶段耗时和缓存命中 |
+| `wave.npz`、`beats.csv` | 处理波形、幅值、时间轴、有效和排除标记、峰谷与中幅点 |
+| `protocol.json`、`heart_rate.csv` | MSPTD 外窗轨迹，HR 保持值、门控标记、发布值 |
+| `extraction/` | 连续三路调制、伪差区间、心搏配对及适用时的回补日志 |
+| `estimation/` | 逐窗频率、候选、完整 FFT 谱，S 系列含 RQI 和扰动记录 |
+| `fusion/` | 逐窗结果、拒绝原因、候选选择或频谱权重与置信度 |
+| `evaluation.csv`、`metrics.json` | 指定 RR 评价时生成，含参考及相对基准的同窗、新增和丢失统计 |
+
+`Pipeline` 在进程内缓存最近一条记录。记录内容、标识、采样率、起点、元数据、代码和依赖版本参与标识，各阶段再纳入配置。切换记录会清空缓存。导出文件用于复查，进程重启时重新计算。请将共享数组视作只读。
+
+## 心率评价
+
+以下调用用于 480 秒、125 Hz、同步 II 导联的本地 BIDMC 记录。预测结束后再构造自动 ECG 参考。`paper_quality` 和 `variable_lag` 各可取真或假，对应课件的四种组合。
+
+```python
+import pandas as pd
+from ppg import run_pipeline
+from ppg.data.bidmc import load_bidmc_ppg
+from ppg.evaluation.heart import evaluate_ecg
+
+record = load_bidmc_ppg("data/raw", 1)
+prediction = run_pipeline(record, "HR")
+ecg = pd.read_csv("data/raw/bidmc_01_Signals.csv", skipinitialspace=True)["II"].to_numpy()
+result = evaluate_ecg(prediction.beats, ecg, paper_quality=False, variable_lag=False)
+print(result["metrics"])
+```
+
+ECG 对照独立执行原课件的共同纳入和 50 Hz 评价流程。与 `heart_rate.csv` 的教学门控分开解释。自动参考仍可能含检测、质量和配准误差。

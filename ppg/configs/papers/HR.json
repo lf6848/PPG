@@ -1,0 +1,7 @@
+{
+  "id": "HR",
+  "task": "hr",
+  "detector": "msptd",
+  "window_s": 8,
+  "grid_fs": 1
+}
