@@ -2,7 +2,7 @@
 
 [首页](../README.md) · [算法清单](algorithms.md) · [验证结果](validation.md)
 
-## 18 套配置
+## 内置配置
 
 [论文路径](../ppg/configs/papers) 只放 HR 和 B。[实验目录](../ppg/configs/experiments) 放已有改进和跨路径组合。预设名与 JSON 文件名一致。
 
@@ -30,6 +30,8 @@
 S 系列均沿用 B 的 IMS 心搏，完整功率谱与六项质量分数可在同批次复用。MSPTD_RR 用滤波波形检测，在保留基线的 100 Hz 重采样波形读取峰谷幅值，将外窗排除区间传给提取层。这个实验同时改变了采样率和质量协议，不能把差值全归因于检测器。
 
 ## 增加实验
+
+临时实验可以从外部路径读取。准备长期保留时，按[新增与修改算法指南](../CONTRIBUTING.md)选择目录、核对 ID 并执行测试。
 
 复制一份配置并换 ID。例如将下列内容存为 `riiv_only.json`，运行 `python -m ppg B riiv_only.json` 即可比较单路和三路。
 

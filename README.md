@@ -2,7 +2,7 @@
 
 用同一条 PPG 对比不同心搏检测器、呼吸调制方式和融合规则。项目包含 MSPTD 心率复现、IMS 呼吸率复现及两轮呼吸率实验。每套实验由 JSON 选择已有算法，保留中间波形、候选峰、质量指标和拒报原因。
 
-**[模块与算法清单](docs/algorithms.md)** · [18 套配置与扩展方法](docs/experiments.md) · [回归验证与结果](docs/validation.md) · [论文与实现](docs/papers.md)
+**[新增与修改算法指南](CONTRIBUTING.md)** · [模块与算法清单](docs/algorithms.md) · [配置与扩展方法](docs/experiments.md) · [回归验证与结果](docs/validation.md) · [论文与实现](docs/papers.md)
 
 ```mermaid
 flowchart LR

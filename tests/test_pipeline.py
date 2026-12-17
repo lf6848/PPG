@@ -15,6 +15,27 @@ from ppg.estimation.fft import spectrum
 from ppg.evaluation.comparison import compare
 from ppg.preprocessing.flatline import raw_flat_intervals
 
+# 仅初版 RR 方案共用 32 秒窗口和这组固定期望值。
+INITIAL_RR = {
+    "B",
+    "F",
+    "R",
+    "FR",
+    "C",
+    "FC",
+    "RC",
+    "FRC",
+    "S0",
+    "SP",
+    "SE",
+    "SA",
+    "SI",
+    "ST",
+    "SJ",
+    "SQ",
+    "MSPTD_RR",
+}
+
 
 class Lab(unittest.TestCase):
     @classmethod
@@ -33,13 +54,18 @@ class Lab(unittest.TestCase):
         self.assertAlmostEqual(result.hr.hr_bpm.median(), 75, places=1)
 
     def test_all_presets(self):
-        self.assertEqual(len(self.runs), 18)
+        missing = (INITIAL_RR | {"HR"}) - self.runs.keys()
+        self.assertFalse(missing, f"Missing original presets: {sorted(missing)}")
         for key, r in self.runs.items():
-            if r.fusion is None:
+            if r.config["task"] == "hr":
+                self.assertIsNotNone(r.hr, key)
+                self.assertNotIn(key, INITIAL_RR)
                 continue
+            self.assertIsNotNone(r.fusion, key)
             f = r.fusion.to_frame()
-            self.assertEqual(len(f), 65, key)
-            self.assertAlmostEqual(f.rr_brpm.median(), 15, msg=key)
+            if key in INITIAL_RR:
+                self.assertEqual(len(f), 65, key)
+                self.assertAlmostEqual(f.rr_brpm.median(), 15, msg=key)
             self.assertTrue((f.rr_brpm.notna() == (f.rejection_reason == "accepted")).all(), key)
 
     def test_quality(self):
