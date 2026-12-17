@@ -14,7 +14,6 @@ dist/
 /cache/
 /tmp/
 /docs/codex/
-/AGENTS.md
 *.npz
 *.npy
 *.mat
