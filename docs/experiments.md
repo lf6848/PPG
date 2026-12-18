@@ -12,6 +12,7 @@
 | B | IMS | 三路 FFT 最高峰，Smart Fusion |
 | Pimentel32 | IMS 提取，MSPTD 辅助 SQI，三路线性插值 | 32 秒窗，3 秒步长，Burg 2–19 阶幅度中位谱 |
 | Pimentel64 | 同 Pimentel32 | 64 秒窗，6 秒步长，其余相同 |
+| Pimentel32Local、Pimentel64Local | 与对应窗长的 Pimentel 预设一致 | `ar_local`，对中位谱检测局部峰 |
 | F | IMS + 原始平线保护 | 同 B |
 | R | IMS + 拒绝候选回补 | 同 B |
 | FR | IMS + F + R | 同 B |
@@ -40,7 +41,14 @@ python -m ppg Pimentel32 Pimentel64 --data data/raw --ids 1 2 7 13 15 19 20 21 2
 
 [32 秒](../ppg/configs/papers/Pimentel32.json)和[64 秒](../ppg/configs/papers/Pimentel64.json)均选择 `estimator="burg"` 与 `fusion="ar_median"`。两者必须配对，使用 IMS、全部三路和独立的 `sqi` 参数，不开启 F/R、`weight` 或 `rqi`。省略估计器时默认 FFT。构造同窗对照可复制 B，按对应窗长、步长修改 `parameters` 并更换 ID。B 同时改变 RIFV、估计、门控和融合，只能作整条路径对照。若首个 RR 配置与后续配置时间窗不同，`metrics.json` 写入 `comparison_skipped`，保留各自的评价。
 
-从一次运行中取出首个成功拟合的窗口，查看 54 张幅度谱及其融合峰。
+将上述配置的 `fusion` 换为 `ar_local` 即为局部峰实验。按窗长分两批执行，下列命令可获得同窗比较。输出 `fusion/decisions.json` 在拟合窗中保留原最大值频率 `band_max_brpm` 和按峰高降序排列的 `local_peaks_brpm`。实际结果读取 `fusion/predictions.csv` 的 `rr_brpm`。
+
+```bash
+python -m ppg Pimentel32 Pimentel32Local --data data/raw --ids 1 2 7 13 15 19 20 21 25 32 39 41 --evaluate --out outputs/ar_local
+python -m ppg Pimentel64 Pimentel64Local --data data/raw --ids 1 2 7 13 15 19 20 21 25 32 39 41 --evaluate --out outputs/ar_local
+```
+
+从原预设的一次运行中取出首个成功拟合的窗口，查看 54 张幅度谱及其融合峰。
 
 ```python
 from ppg import run_pipeline

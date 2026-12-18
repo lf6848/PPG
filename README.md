@@ -32,6 +32,7 @@ flowchart LR
 python -m pip install -e .
 python -m ppg HR B C S0 SP SQ
 python -m ppg Pimentel32 Pimentel64 --out outputs/pimentel
+python -m ppg Pimentel32 Pimentel32Local Pimentel64 Pimentel64Local --out outputs/ar_local
 python -m unittest discover -s tests -v
 ```
 
@@ -68,6 +69,7 @@ print(weighted.trace["stages"]["fft"])  # 与 B 共用 FFT
 | 学习最早的 MSPTD 心率复现 | [HR](ppg/configs/papers/HR.json) · [MSPTD 内层](ppg/beat_detection/msptd_core.py) · [心率计算](ppg/estimation/hr.py) |
 | 学习 Karlen 2013 的三路调制 | [B](ppg/configs/papers/B.json) · [调制实现](ppg/extraction/modulation.py) · [Smart Fusion](ppg/fusion/smart_fusion.py) |
 | 学习 Pimentel 2017 核心算法 | [Pimentel32](ppg/configs/papers/Pimentel32.json) · [Pimentel64](ppg/configs/papers/Pimentel64.json) · [Burg](ppg/estimation/burg.py) · [SQI](ppg/quality/pimentel.py) · [替代检测器与复现边界](docs/papers.md) |
+| 避免截断斜坡被选作呼吸峰 | [Pimentel32Local](ppg/configs/experiments/Pimentel32Local.json) · [Pimentel64Local](ppg/configs/experiments/Pimentel64Local.json) · [同窗验证](docs/validation.md#ar-局部峰实验) |
 | 排查平线、漏搏、多候选峰 | [F、R、C 和组合](ppg/configs/experiments) · [回补逻辑](ppg/beat_detection/recovery.py) |
 | 对比频谱权重 | [RQI](ppg/quality/indices.py) · [权重公式](ppg/fusion/weights.py) · [频谱融合](ppg/fusion/spectral.py) |
 | 尝试 MSPTD 接呼吸率 | [MSPTD_RR](ppg/configs/experiments/MSPTD_RR.json) 仅作接口实验 |

@@ -35,6 +35,7 @@ MODES = {
     "candidates": "candidates",
     "spectral": "spectra",
     "ar_median": "ar",
+    "ar_local": "ar",
 }
 
 
@@ -73,8 +74,8 @@ def code_digest():
 
 
 def build_fuser(method, weight, cfg):
-    if method == "ar_median":
-        return ARMedianFusion()
+    if method in ("ar_median", "ar_local"):
+        return ARMedianFusion(local=method == "ar_local")
     if method == "spectral":
         return SpectralFusion(weight, cfg.lower_hz, cfg.upper_hz)
     if method == "mean":
@@ -115,9 +116,9 @@ class Pipeline:
             if c["fusion"] not in MODES:
                 raise ValueError("Unsupported fusion method")
             if estimator not in ("fft", "burg") or (estimator == "burg") != (
-                c["fusion"] == "ar_median"
+                MODES[c["fusion"]] == "ar"
             ):
-                raise ValueError("Use burg with ar_median or fft with an FFT fusion method")
+                raise ValueError("Use burg with ar_median or ar_local, or fft with an FFT fuser")
             if estimator == "burg":
                 allowed.add("sqi")
                 if det != "ims" or c.get("flat") or c.get("recovery"):

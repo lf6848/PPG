@@ -66,7 +66,7 @@ python -m ppg B tmp/B_16s.json --out outputs/window_check
 
 ### 例 B　替换 FFT 或修改检测器
 
-RR 流水线默认调用 FFT，`estimator: burg` 配合 `fusion: ar_median` 选择 Pimentel 路径。新增估计器时，在 `core/pipeline.py` 增加配置校验、默认值、算法选择和对应的阶段缓存键。若后续质量指标依赖 FFT 栅格或扰动重算，也要验证兼容性。AR 幅度谱与 FFT 功率谱使用不同的字段和导出文件。
+RR 流水线默认调用 FFT，`estimator: burg` 配合 `fusion: ar_median` 选择 Pimentel 路径，配合 `fusion: ar_local` 选择局部峰实验。新增估计器时，在 `core/pipeline.py` 增加配置校验、默认值、算法选择和对应的阶段缓存键。若后续质量指标依赖 FFT 栅格或扰动重算，也要验证兼容性。AR 幅度谱与 FFT 功率谱使用不同的字段和导出文件。
 
 新检测器沿用 `BeatResult` 的谷峰顺序和中幅点配对。保留处理后采样率、原始时间起点和排除标记。`valid=True` 表示纳入，`excluded=True` 表示排除。检查是否应使用保留基线的振幅波形，以及现有 F、R 规则是否适用。
 
