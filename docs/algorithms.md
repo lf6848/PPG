@@ -10,9 +10,9 @@
 | Preprocessing 预处理 | IMS 的 125→300 Hz 多相重采样、F 原始平线保护，MSPTD 的 125→100 Hz 重采样、Kaiser FIR 双向滤波和慢基线去除 | [两套处理协议](../ppg/preprocessing/protocols.py) · [滤波](../ppg/preprocessing/preprocess_ppg.py) |
 | Beat Detection 心搏检测 | IMS 线段合并与自适应幅度阈值、R 回补、MSPTD 多尺度峰谷、峰谷整理和上升支中幅点 | [IMS](../ppg/beat_detection/ims.py) · [R](../ppg/beat_detection/recovery.py) · [MSPTD](../ppg/beat_detection/msptd_detector.py) · [配对](../ppg/beat_detection/ppg_fiducials.py) |
 | Extraction 呼吸提取 | RIAV、RIIV、RIFV，线性插值、Berger 周期重建 | [调制](../ppg/extraction/modulation.py) · [Berger](../ppg/extraction/berger.py) |
-| Estimation 频率估计 | 逐搏 HR、8 秒窗 HR、前值保持，FFT 单峰、候选峰与完整功率谱 | [HR](../ppg/estimation/ppg_heart_rate.py) · [FFT](../ppg/estimation/fft.py) |
-| Quality 质量 | 信号平线、外窗排除、逐搏纳入、HR 查询门控、六项呼吸质量指标 | [HR 门控](../ppg/quality/hr_gate.py) · [逐窗 RQI](../ppg/quality/assess.py) |
-| Fusion 融合 | 算术均值、Smart Fusion、多候选一致性、等权与 RQI 加权频谱 | [融合器目录](../ppg/fusion) · [权重](../ppg/fusion/weights.py) |
+| Estimation 频率估计 | 逐搏 HR、8 秒窗 HR、前值保持，FFT 单峰、候选峰与完整功率谱，Burg 多阶幅度谱 | [HR](../ppg/estimation/ppg_heart_rate.py) · [FFT](../ppg/estimation/fft.py) · [Burg](../ppg/estimation/burg.py) |
+| Quality 质量 | 信号平线、外窗排除、逐搏纳入、HR 查询门控、六项呼吸质量指标、双检测器 SQI | [HR 门控](../ppg/quality/hr_gate.py) · [逐窗 RQI](../ppg/quality/assess.py) · [SQI](../ppg/quality/pimentel.py) |
+| Fusion 融合 | 算术均值、Smart Fusion、多候选一致性、等权与 RQI 加权频谱、多阶幅度中位谱 | [融合器目录](../ppg/fusion) · [权重](../ppg/fusion/weights.py) · [中位谱](../ppg/fusion/ar_median.py) |
 | Evaluation 评价 | 双标注一致性、MAE、RMSE、偏差、两种覆盖率、配对窗口分析，双 ECG 参考、时延、F1、HR 误差 | [RR](../ppg/evaluation/respiration.py) · [配对](../ppg/evaluation/comparison.py) · [ECG](../ppg/evaluation/heart.py) |
 
 [core](../ppg/core) 负责数据契约、窗口、配置、缓存和结果导出。[Pipeline.run](../ppg/core/pipeline.py) 串联各模块。预测函数只接触 PPG 与算法配置。
@@ -34,7 +34,7 @@
 - **R** 检查已接受峰之间的长间期。最近最多 8 个历史间期中至少需要 3 个合格值。间隙为局部中位数的 1.6–2.4 倍时，只从 IMS 已拒绝的线段中寻找真实峰。
 - 分割后两侧间期各为中位数的 0.65–1.35 倍，且至少 0.24 秒。振幅比、上升时长、单调程度和保护区继续筛选。候选得分过近时保留歧义日志并放弃。接受后重建邻接谷点。参数见 [settings.py](../ppg/core/settings.py)。
 
-## 呼吸调制与估计
+## FFT 路径的呼吸调制与估计
 
 | 通路 | 逐搏观测 | 4 Hz 波形 |
 |---|---|---|
@@ -43,6 +43,13 @@
 | RIFV | 相邻峰的间期 | Berger 在半宽 0.25 秒的局部窗内累计搏相位，求速率的倒数，单位秒 |
 
 端点不外推。默认每 1 秒移动一个 32 秒半开窗，128 点去均值并加 Hamming 窗，保存实 FFT 的完整功率谱。带内搜索范围 0.067–1.08 Hz。常数或含缺失的窗标为不可估。C 在完整谱上找局部峰，再按频带、突出度和间距筛选，每路至多保留 3 峰。
+
+## Pimentel 2017 多阶 AR
+
+1. [三路调制](../ppg/extraction/modulation.py)共用 IMS 的谷峰配对。RIIV 取峰高，RIAV 取峰减前谷，RIFV 取相邻峰间期（秒）并记在左峰。整条记录先按 0.25 秒间距线性插值，端点不外推。三路分别在每个半开窗内减均值、除总体标准差。32 秒窗含 128 点，64 秒窗含 256 点。缺样或近零方差会触发 `missing_or_constant_modulation`。
+2. [SQI](../ppg/quality/pimentel.py) 在原始 PPG 上计算非平线比例 K。两组峰按时间递增一对一匹配，绝对时差 ≤ 150 ms，匹配数 m。两组计数分别为 n1、n2，F1 = 2m/(n1+n2)，两组均空时取零。SQI = F1 × K，低于 0.9 标为 `low_sqi`，不拟合 AR。SQI 衡量脉搏可检测性，可能放行呼吸调制很弱的窗口。
+3. [Burg 递推](../ppg/estimation/burg.py)从前后向残差求反射系数，保留每路 2–19 阶的分母系数。对每个模型计算 `|H(f)| = 1 / |1 − Σ a_k exp(−j 2π f k / 4)|`。代码用实 FFT 在等距频率上求分母多项式的值。输入是模型系数，未给波形加窗，也未乘创新方差或将幅度平方。
+4. [ar_median](../ppg/fusion/ar_median.py) 在每个频点对 3 × 18 个幅度一起排序，取第 27 和第 28 项的均值。4–65 brpm 闭区间内最大值对应最终 RR，平局取低频。逐路 RR 只作诊断。没有额外的三路 SD 门槛，也不使用 S 系列权重。
 
 ## 六项呼吸质量指标
 

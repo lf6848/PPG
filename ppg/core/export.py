@@ -4,7 +4,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..estimation.burg import GRID_SIZE, ORDERS
 from ..quality.assess import SpectralQuality
+from ..quality.pimentel import SQISettings
 from .artifacts import save_pipeline_result, write_json
 from .settings import CONFIG
 
@@ -22,6 +24,9 @@ def save(result, folder):
         if cfg["task"] == "rr"
         else {k: cfg[k] for k in defaults if k in cfg}
     )
+    if cfg.get("estimator") == "burg":
+        defaults["sqi"] = asdict(SQISettings(**cfg.get("sqi", {})))
+        defaults["ar"] = {"orders": ORDERS, "grid_size": GRID_SIZE, "response": "amplitude"}
     if cfg.get("fusion") == "spectral":
         defaults["rqi"] = vars(
             SpectralQuality(

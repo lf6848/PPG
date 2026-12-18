@@ -68,8 +68,10 @@ def main():
                 metrics["reference_sha256"] = ref.sha256
                 if baseline is None:
                     baseline, base_name = frame, name
-                else:
+                elif baseline[["start_s", "end_s"]].equals(frame[["start_s", "end_s"]]):
                     metrics["vs_" + base_name] = compare(baseline, frame, start)
+                else:
+                    metrics["comparison_skipped"] = f"Different window grid from {base_name}"
                 frame.to_csv(folder / name / "evaluation.csv", index=False)
                 write_json(folder / name / "metrics.json", metrics)
                 print(

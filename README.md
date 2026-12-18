@@ -1,6 +1,6 @@
 # PPG 心率与呼吸率算法库
 
-用同一条 PPG 对比不同心搏检测器、呼吸调制方式和融合规则。项目包含 MSPTD 心率复现、IMS 呼吸率复现及两轮呼吸率实验。每套实验由 JSON 选择已有算法，保留中间波形、候选峰、质量指标和拒报原因。
+用同一条 PPG 对比不同心搏检测器、呼吸调制方式和融合规则。项目包含 MSPTD 心率、Karlen FFT 呼吸率、Pimentel 多阶 Burg AR 呼吸率及相关实验。每套实验由 JSON 选择已有算法，保留中间波形、候选峰、质量指标和拒报原因。
 
 **[新增与修改算法指南](CONTRIBUTING.md)** · [模块与算法清单](docs/algorithms.md) · [配置与扩展方法](docs/experiments.md) · [回归验证与结果](docs/validation.md) · [论文与实现](docs/papers.md)
 
@@ -11,6 +11,11 @@ flowchart LR
     B --> H[中幅点与心率]
     B --> E[RIAV / RIIV / RIFV]
     E --> T[FFT 单值 / 候选 / 完整谱]
+    B --> S[双检测器 SQI]
+    S --> A[多阶 Burg AR]
+    E --> A
+    A --> M[54 张幅度谱逐频点中位数]
+    M --> V
     T --> Q[六项 RQI]
     T --> F[融合]
     Q --> F
@@ -26,6 +31,7 @@ flowchart LR
 ```bash
 python -m pip install -e .
 python -m ppg HR B C S0 SP SQ
+python -m ppg Pimentel32 Pimentel64 --out outputs/pimentel
 python -m unittest discover -s tests -v
 ```
 
@@ -39,7 +45,7 @@ BIDMC 文件放在本地 `data/raw/`。预测读取 `bidmc_01_Signals.csv` 中�
 python -m ppg HR B R C FC S0 SP SQ --data data/raw --ids 1 2 --evaluate
 ```
 
-同一批次按记录复用计算。每个实验写入 `outputs/<记录>/<方案>/`，重复运行同一配置会更新同名文件。需要保留不同批次时指定 `--out outputs/run02`。比较以命令中的第一个 RR 方案为基准，报告共同、新增、丢失窗口。ECG 参考评价另见[心率接口](docs/experiments.md#心率评价)。
+同一批次按记录复用计算。每个实验写入 `outputs/<记录>/<方案>/`，重复运行同一配置会更新同名文件。需要保留不同批次时指定 `--out outputs/run02`。比较以命令中的第一个 RR 方案为基准，时间窗相同时报告共同、新增、丢失窗口。不同窗长或步长分别评价。ECG 参考评价另见[心率接口](docs/experiments.md#心率评价)。
 
 也可以直接传入等间隔、有限值的 125 Hz 波形。
 
@@ -61,6 +67,7 @@ print(weighted.trace["stages"]["fft"])  # 与 B 共用 FFT
 |---|---|
 | 学习最早的 MSPTD 心率复现 | [HR](ppg/configs/papers/HR.json) · [MSPTD 内层](ppg/beat_detection/msptd_core.py) · [心率计算](ppg/estimation/hr.py) |
 | 学习 Karlen 2013 的三路调制 | [B](ppg/configs/papers/B.json) · [调制实现](ppg/extraction/modulation.py) · [Smart Fusion](ppg/fusion/smart_fusion.py) |
+| 学习 Pimentel 2017 核心算法 | [Pimentel32](ppg/configs/papers/Pimentel32.json) · [Pimentel64](ppg/configs/papers/Pimentel64.json) · [Burg](ppg/estimation/burg.py) · [SQI](ppg/quality/pimentel.py) · [替代检测器与复现边界](docs/papers.md) |
 | 排查平线、漏搏、多候选峰 | [F、R、C 和组合](ppg/configs/experiments) · [回补逻辑](ppg/beat_detection/recovery.py) |
 | 对比频谱权重 | [RQI](ppg/quality/indices.py) · [权重公式](ppg/fusion/weights.py) · [频谱融合](ppg/fusion/spectral.py) |
 | 尝试 MSPTD 接呼吸率 | [MSPTD_RR](ppg/configs/experiments/MSPTD_RR.json) 仅作接口实验 |

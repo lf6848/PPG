@@ -1,0 +1,14 @@
+{
+  "id": "Pimentel32",
+  "task": "rr",
+  "detector": "ims",
+  "channels": ["RIIV", "RIAV", "RIFV"],
+  "estimator": "burg",
+  "fusion": "ar_median",
+  "sqi": {"threshold": 0.9, "tolerance_s": 0.15, "flat_fraction": 0.005},
+  "parameters": {
+    "window_s": 32, "step_s": 3, "trend_fs": 4,
+    "lower_hz": 0.06666666666666667, "upper_hz": 1.0833333333333333,
+    "flat_min_endpoint_duration_s": 0.2
+  }
+}

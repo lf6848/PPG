@@ -4,12 +4,14 @@
 
 ## 内置配置
 
-[论文路径](../ppg/configs/papers) 只放 HR 和 B。[实验目录](../ppg/configs/experiments) 放已有改进和跨路径组合。预设名与 JSON 文件名一致。
+[论文路径](../ppg/configs/papers) 存放 HR、B 和两套 Pimentel 配置。[实验目录](../ppg/configs/experiments) 放已有改进和跨路径组合。预设名与 JSON 文件名一致。
 
 | ID | 预处理与检测 | 估计与融合 |
 |---|---|---|
 | HR | MSPTD，课程质量协议 | 中幅点，8 秒 HR，1 Hz 查询 |
 | B | IMS | 三路 FFT 最高峰，Smart Fusion |
+| Pimentel32 | IMS 提取，MSPTD 辅助 SQI，三路线性插值 | 32 秒窗，3 秒步长，Burg 2–19 阶幅度中位谱 |
+| Pimentel64 | 同 Pimentel32 | 64 秒窗，6 秒步长，其余相同 |
 | F | IMS + 原始平线保护 | 同 B |
 | R | IMS + 拒绝候选回补 | 同 B |
 | FR | IMS + F + R | 同 B |
@@ -28,6 +30,28 @@
 | MSPTD_RR | MSPTD，课程质量协议 | 三路 FFT 最高峰，Smart Fusion，实验性 |
 
 S 系列均沿用 B 的 IMS 心搏，完整功率谱与六项质量分数可在同批次复用。MSPTD_RR 用滤波波形检测，在保留基线的 100 Hz 重采样波形读取峰谷幅值，将外窗排除区间传给提取层。这个实验同时改变了采样率和质量协议，不能把差值全归因于检测器。
+
+## 运行 Pimentel 2017
+
+```bash
+python -m ppg Pimentel32 Pimentel64 --out outputs/pimentel
+python -m ppg Pimentel32 Pimentel64 --data data/raw --ids 1 2 7 13 15 19 20 21 25 32 39 41 --evaluate --out outputs/pimentel_bidmc
+```
+
+[32 秒](../ppg/configs/papers/Pimentel32.json)和[64 秒](../ppg/configs/papers/Pimentel64.json)均选择 `estimator="burg"` 与 `fusion="ar_median"`。两者必须配对，使用 IMS、全部三路和独立的 `sqi` 参数，不开启 F/R、`weight` 或 `rqi`。省略估计器时默认 FFT。构造同窗对照可复制 B，按对应窗长、步长修改 `parameters` 并更换 ID。B 同时改变 RIFV、估计、门控和融合，只能作整条路径对照。若首个 RR 配置与后续配置时间窗不同，`metrics.json` 写入 `comparison_skipped`，保留各自的评价。
+
+从一次运行中取出首个成功拟合的窗口，查看 54 张幅度谱及其融合峰。
+
+```python
+from ppg import run_pipeline
+from ppg.data.synthetic import demo
+
+r = run_pipeline(demo(), "Pimentel32")
+w = next(w for w in r.estimation.windows if w.ar is not None)
+print(w.start_s, w.end_s, w.sqi)
+print(r.estimation.channels, w.ar.orders, w.ar.amplitude.shape)
+print(60 * w.ar.frequencies_hz[w.ar.median_amplitude.argmax()])
+```
 
 ## 增加实验
 
@@ -51,7 +75,7 @@ S 系列均沿用 B 的 IMS 心搏，完整功率谱与六项质量分数可在�
 - RR 的 `parameters` 可覆盖 [默认设置](../ppg/core/settings.py)。采样网格按复现协议固定。`smart` 和 `candidates` 至少需要两个通路。`mean` 支持单路。`spectral` 接受 `weight`，可选 `rqi` 参数见 [SpectralQuality](../ppg/quality/assess.py)。
 - MSPTD 自带外窗排除，关闭 IMS 专用的 `flat` 和 `recovery`。HR 需要足够长的整秒记录，演示使用 96 秒，原课件使用 480 秒。HR 可指定 `grid_fs` 为 1 或 50。
 - 增加调制通路时实现 `(beats, times, grid, fs) → ndarray`，在 [CHANNELS](../ppg/extraction/modulation.py) 登记并指定单位。替换估计器时返回 [EstimationResult](../ppg/core/types.py)，保持窗口、通路和频率单位一致。新的权重公式单独放在 [weights.py](../ppg/fusion/weights.py)。
-- 直接从原始波形提取呼吸信号时，可自行构造 `ExtractionResult` 调用 `ppg.estimation.fft.estimate`，绕过心搏检测。当前 CLI 预设只包含逐搏通路。AR、VMD 和 OSA 事件检测尚未接入。
+- 直接从原始波形提取呼吸信号时，可自行构造 `ExtractionResult` 调用 `ppg.estimation.fft.estimate`，绕过心搏检测。当前 CLI 预设只包含逐搏通路。VMD 和 OSA 事件检测尚未接入。
 
 ## 中间结果
 
@@ -62,6 +86,8 @@ S 系列均沿用 B 的 IMS 心搏，完整功率谱与六项质量分数可在�
 | `protocol.json`、`heart_rate.csv` | MSPTD 外窗轨迹，HR 保持值、门控标记、发布值 |
 | `extraction/` | 连续三路调制、伪差区间、心搏配对及适用时的回补日志 |
 | `estimation/` | 逐窗频率、候选、完整 FFT 谱，S 系列含 RQI 和扰动记录 |
+| `estimation/sqi.csv`、`sqi_inputs.npz` | Pimentel 逐窗两组峰数、匹配数、F1、平线点数、K、SQI 与是否通过。NPZ 中有两组峰时刻、原始时间轴与滞回平线掩码 |
+| `estimation/ar.npz` | 用 `end_s` 对齐成功窗，按窗、通路、阶数、系数保存分母（右补零），另存频率 Hz 和融合幅度谱。无成功窗时仅含空 `end_s` |
 | `fusion/` | 逐窗结果、拒绝原因、候选选择或频谱权重与置信度 |
 | `evaluation.csv`、`metrics.json` | 指定 RR 评价时生成，含参考及相对基准的同窗、新增和丢失统计 |
 

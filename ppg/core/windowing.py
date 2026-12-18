@@ -15,19 +15,20 @@ def iter_windows(extracted, window_s, step_s):
         raise ValueError("Window and step must be positive")
     count = int(np.floor((extracted.end_s - extracted.start_s - window_s) / step_s + 1e-9)) + 1
     for j in range(max(0, count)):
-        end = extracted.start_s + window_s + j * step_s
-        start = end - window_s
+        # 与采样网格一样只加一次起点，避免非整秒起点在减窗长后丢失首点。
+        start = extracted.start_s + j * step_s
+        end = extracted.start_s + (window_s + j * step_s)
         common_bad = hit(extracted.artifacts, start, end, extracted.artifact_margin_s)
         values = {}
         channel_bad = {}
         for name, signal in extracted.signals.items():
             if signal.fs is None:
-                raise ValueError(f"FFT requires a uniform signal: {name}")
+                raise ValueError(f"Expected a uniform signal: {name}")
             mask = (signal.time_s >= start) & (signal.time_s < end)
             y = signal.values[mask]
             expected = window_s * signal.fs
             if abs(expected - round(expected)) > 1e-9:
-                raise ValueError("FFT window must contain an integer sample count")
+                raise ValueError("Window must contain an integer sample count")
             if len(y) != round(expected):
                 raise ValueError(f"Incomplete grid for {name} at {end}")
             values[name] = y

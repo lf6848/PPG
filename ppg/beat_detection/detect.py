@@ -1,11 +1,19 @@
 import numpy as np
 
 from ..core.beats import BeatResult
+from ..preprocessing.preprocess_ppg import preprocess_bidmc
 from ..preprocessing.protocols import intervals
 from .ims import ims_segments
 from .msptd import detect_in_protocol_windows
+from .msptd_detector import detect_msptd
 from .ppg_fiducials import calc_mid_amp_points
 from .recovery import recover_pulses
+
+
+def msptd_peak_times(record):
+    """SQI 的第二组检测。直接取 MSPTD 峰，省去 HR 专用的外窗门控。"""
+    wave = preprocess_bidmc(record.values, record.fs)
+    return record.start_s + detect_msptd(wave["filtered"])["peaks"] / wave["fs"]
 
 
 def detect(signal, detector, recovery, cfg):

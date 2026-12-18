@@ -131,6 +131,20 @@ class RespiratorySpectrum:
 
 
 @dataclass(frozen=True)
+class ARModels:
+    """通路 × 阶数 × 系数，分母首项为 1。幅度谱末轴为频率。"""
+
+    orders: np.ndarray
+    frequencies_hz: np.ndarray
+    coefficients: np.ndarray
+    amplitude: np.ndarray
+
+    @property
+    def median_amplitude(self):
+        return np.median(self.amplitude, axis=(0, 1))
+
+
+@dataclass(frozen=True)
 class WindowEstimate:
     start_s: float
     end_s: float
@@ -139,6 +153,8 @@ class WindowEstimate:
     artifact: bool
     channel_artifacts: Mapping[str, bool]
     spectra: Mapping[str, RespiratorySpectrum] = field(default_factory=dict)
+    ar: ARModels | None = None
+    sqi: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

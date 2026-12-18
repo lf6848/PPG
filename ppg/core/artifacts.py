@@ -93,6 +93,31 @@ def save_pipeline_result(result, folder):
         },
     )
     estimate = result.estimation
+    if estimate.estimator == "burg":
+        np.savez_compressed(
+            folder / "estimation/sqi_inputs.npz",
+            first_s=result.sqi.first_s,
+            second_s=result.sqi.second_s,
+            raw_s=result.sqi.raw_s,
+            flat=result.sqi.flat,
+        )
+        pd.DataFrame(
+            [dict(start_s=w.start_s, end_s=w.end_s, **w.sqi) for w in estimate.windows]
+        ).to_csv(folder / "estimation/sqi.csv", index=False)
+        fitted = [w for w in estimate.windows if w.ar is not None]
+        if fitted:
+            # 按窗末时间对齐。保存可重算全部幅度谱的分母，避免逐窗重复存储 54 张谱。
+            np.savez_compressed(
+                folder / "estimation/ar.npz",
+                channels=np.asarray(estimate.channels),
+                orders=fitted[0].ar.orders,
+                frequencies_hz=fitted[0].ar.frequencies_hz,
+                end_s=[w.end_s for w in fitted],
+                coefficients=np.stack([w.ar.coefficients for w in fitted]),
+                median_amplitude=np.stack([w.ar.median_amplitude for w in fitted]),
+            )
+        else:
+            np.savez_compressed(folder / "estimation/ar.npz", end_s=np.empty(0))
     if estimate.windows and estimate.windows[0].spectra:
         channels = estimate.channels
         np.savez_compressed(
