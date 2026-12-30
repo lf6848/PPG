@@ -27,6 +27,8 @@ def save(result, folder):
     if cfg.get("estimator") == "burg":
         defaults["sqi"] = asdict(SQISettings(**cfg.get("sqi", {})))
         defaults["ar"] = {"orders": ORDERS, "grid_size": GRID_SIZE, "response": "amplitude"}
+        if "modulation_highpass_hz" in cfg:
+            defaults["highpass"] = result.extraction.details["highpass"]
     if cfg.get("fusion") == "spectral":
         defaults["rqi"] = vars(
             SpectralQuality(

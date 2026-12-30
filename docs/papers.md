@@ -20,4 +20,6 @@ F、R、C、S 系列与 MSPTD_RR 均为项目实验。若需要比较不同论�
 
 原文 p.1918 第 III-B 节描述中位谱最大幅度峰，IV-B 节明确 4–65 brpm 以及两组窗长和步长，未给出频带边界的局部极大值判定细节。保留原配置的闭区间最大值实现。`Pimentel32Local` 和 `Pimentel64Local` 是本仓库的[局部峰实验](algorithms.md#局部峰实验)，独立于论文预设。
 
+`Pimentel32LocalHP` 与 `Pimentel64LocalHP` 是在 Local 基础上增加的[离线高通实验](experiments.md#调制高通与局部峰)。III-A 明确了三路线性插值与标准化，没有给出对 4 Hz 调制序列做高通的步骤。这里将单向截止频率设在搜索下限，检验带内低频误选的变化。保留论文预设和 Local 预设用于对照。
+
 [来源与许可证](../NOTICE.md) · [实验配置](experiments.md) · [回归验证](validation.md)

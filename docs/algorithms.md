@@ -8,6 +8,7 @@
 |---|---|---|
 | Data 数据接入 | BIDMC PPG 与双人呼吸标注分开读取，合成调制波形 | [bidmc.py](../ppg/data/bidmc.py) · [synthetic.py](../ppg/data/synthetic.py) |
 | Preprocessing 预处理 | IMS 的 125→300 Hz 多相重采样、F 原始平线保护，MSPTD 的 125→100 Hz 重采样、Kaiser FIR 双向滤波和慢基线去除 | [两套处理协议](../ppg/preprocessing/protocols.py) · [滤波](../ppg/preprocessing/preprocess_ppg.py) |
+| 调制信号预处理 | 对 4 Hz 等间隔调制序列做可选的离线双向高通 | [高通](../ppg/preprocessing/highpass.py) |
 | Beat Detection 心搏检测 | IMS 线段合并与自适应幅度阈值、R 回补、MSPTD 多尺度峰谷、峰谷整理和上升支中幅点 | [IMS](../ppg/beat_detection/ims.py) · [R](../ppg/beat_detection/recovery.py) · [MSPTD](../ppg/beat_detection/msptd_detector.py) · [配对](../ppg/beat_detection/ppg_fiducials.py) |
 | Extraction 呼吸提取 | RIAV、RIIV、RIFV，线性插值、Berger 周期重建 | [调制](../ppg/extraction/modulation.py) · [Berger](../ppg/extraction/berger.py) |
 | Estimation 频率估计 | 逐搏 HR、8 秒窗 HR、前值保持，FFT 单峰、候选峰与完整功率谱，Burg 多阶幅度谱 | [HR](../ppg/estimation/ppg_heart_rate.py) · [FFT](../ppg/estimation/fft.py) · [Burg](../ppg/estimation/burg.py) |
@@ -54,6 +55,12 @@
 ### 局部峰实验
 
 `ar_local` 仅改变第 4 步的选峰规则。用同一组分母系数补算 3.9 与 65.1 brpm 两格的中位幅度，供 4 和 65 brpm 的端点判断使用。对扩展谱调用 SciPy `find_peaks`，选带内幅度最高的局部峰。等高取低频，平顶取中点并向下取整。真正的端点峰可入选，单调斜坡无法入选。没有候选时以 `no_local_peak` 拒报。逐路诊断仍沿用原来的带内最大值。
+
+### 调制高通实验
+
+`LocalHP` 保留局部峰选取，改变 [Burg 拟合](../ppg/estimation/burg.py)前的输入。三路插值到 4 Hz 后，对每路连续有限区间分别做二阶 Butterworth 高通，单向设计截止频率为 4/60 Hz。使用 SOS 前后向滤波，奇对称延拓 9 点，截止点的双向稳态幅度约为输入的一半。保留 NaN 和长度不超过 9 点的短段，较长的纯常量段置零，避免放大浮点残差。过滤后再分窗、标准化，重新拟合全部模型。
+
+原始 PPG、两组峰、SQI、窗长、搜索范围和判峰规则保持不变。插值结果与 SQI 可复用，高通阶段单独缓存，截止频率变化会重新计算后续 AR 和融合。双向滤波使用窗外及未来样本，只适用于离线分析。靠近截止频率的真实慢呼吸也会衰减。
 
 ## 六项呼吸质量指标
 

@@ -13,6 +13,7 @@
 | Pimentel32 | IMS 提取，MSPTD 辅助 SQI，三路线性插值 | 32 秒窗，3 秒步长，Burg 2–19 阶幅度中位谱 |
 | Pimentel64 | 同 Pimentel32 | 64 秒窗，6 秒步长，其余相同 |
 | Pimentel32Local、Pimentel64Local | 与对应窗长的 Pimentel 预设一致 | `ar_local`，对中位谱检测局部峰 |
+| Pimentel32LocalHP、Pimentel64LocalHP | 插值后、分窗前对三路做二阶双向高通 | 与 Local 使用相同的 SQI、Burg 和局部峰规则 |
 | F | IMS + 原始平线保护 | 同 B |
 | R | IMS + 拒绝候选回补 | 同 B |
 | FR | IMS + F + R | 同 B |
@@ -60,6 +61,24 @@ print(w.start_s, w.end_s, w.sqi)
 print(r.estimation.channels, w.ar.orders, w.ar.amplitude.shape)
 print(60 * w.ar.frequencies_hz[w.ar.median_amplitude.argmax()])
 ```
+
+## 调制高通与局部峰
+
+对比 [32 秒](../ppg/configs/experiments/Pimentel32LocalHP.json)和 [64 秒](../ppg/configs/experiments/Pimentel64LocalHP.json)时，分窗长运行，组间使用不同输出目录。下例假定本地已有 01、02 两条完整记录。
+
+```bash
+python -m ppg Pimentel32Local Pimentel32LocalHP --data data/raw --ids 1 2 --evaluate --out outputs/ar_hp
+python -m ppg Pimentel64Local Pimentel64LocalHP --data data/raw --ids 1 2 --evaluate --out outputs/ar_hp
+python -m tools.compare_ar_highpass outputs/ar_hp
+```
+
+仅 Burg 路径支持顶层字段 `modulation_highpass_hz`，必须为大于 0、小于 2 的数字，省略时关闭。上述实验固定为 4/60 Hz，不改变频带上下限。高通版的 `extraction/unfiltered.csv` 按时间列出三路插值值，`extraction/signals.csv` 保存实际送入分窗的高通结果，`run.json` 包含滤波参数。
+
+[配对工具](../tools/compare_ar_highpass.py)检查配置、记录与参考摘要、时间轴及参考值。在同批次目录写出逐记录 `paired_summary.csv` 和分窗长 `summary.csv`。只运行一个窗长时追加 `--windows 32` 或 `--windows 64`。按批次建空目录以免混入旧记录。
+
+- `all` 使用全部完整窗，`warm` 要求窗末达到记录起点后 64 秒。输出率和可评覆盖率均以相应协议的总窗数为分母。
+- `local_low_error`、`hp_low_error` 在共同可评窗内计数，要求参考 ≥ 10、预测 < 10 且低估 > 5 次/分。`interior_error` 还要求预测 > 4 次/分。阈值仅用于评价。
+- `persistent` 和 `introduced` 分别为仍误选、新增误选。`corrected_2` 与 `still_over_5` 分别为原误选中高通后绝对误差 ≤ 2 和 > 5 的窗数，`shifted_over_5` 单列退出误选条件但仍错 > 5 的窗数。详见[验证结果](validation.md#ar-局部峰与高通)。
 
 ## 增加实验
 

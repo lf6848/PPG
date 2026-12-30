@@ -20,6 +20,7 @@ from ..fusion.candidate_consensus import CandidateConsensusFusion
 from ..fusion.mean import MeanFusion
 from ..fusion.smart_fusion import SmartFusion
 from ..fusion.spectral import SpectralFusion
+from ..preprocessing.highpass import highpass_modulation, validate_cutoff
 from ..preprocessing.protocols import prepare
 from ..quality.assess import SpectralQuality
 from ..quality.pimentel import SQISettings, WindowSQI
@@ -120,7 +121,9 @@ class Pipeline:
             ):
                 raise ValueError("Use burg with ar_median or ar_local, or fft with an FFT fuser")
             if estimator == "burg":
-                allowed.add("sqi")
+                allowed.update(("sqi", "modulation_highpass_hz"))
+                if "modulation_highpass_hz" in c:
+                    validate_cutoff(c["modulation_highpass_hz"])
                 if det != "ims" or c.get("flat") or c.get("recovery"):
                     raise ValueError("Burg profile expects IMS without F/R and MSPTD for SQI")
                 options = c.get("sqi", {})
@@ -198,6 +201,12 @@ class Pipeline:
             score_window = stage(
                 "sqi", asdict(settings), lambda: WindowSQI.prepare(beats, second_s, cfg, settings)
             )
+            if "modulation_highpass_hz" in c:
+                cutoff = c["modulation_highpass_hz"]
+                raw = features
+                features = stage(
+                    "modulation_highpass", cutoff, lambda: highpass_modulation(raw, cutoff)
+                )
             estimated = stage("burg", None, lambda: burg.estimate(features, cfg, score_window))
         else:
             raw = stage("fft", None, lambda: estimate(features, cfg))

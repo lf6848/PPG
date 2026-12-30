@@ -13,7 +13,8 @@ flowchart LR
     E --> T[FFT 单值 / 候选 / 完整谱]
     B --> S[双检测器 SQI]
     S --> A[多阶 Burg AR]
-    E --> A
+    E --> L[可选调制高通]
+    L --> A
     A --> M[54 张幅度谱逐频点中位数]
     M --> V
     T --> Q[六项 RQI]
@@ -33,6 +34,7 @@ python -m pip install -e .
 python -m ppg HR B C S0 SP SQ
 python -m ppg Pimentel32 Pimentel64 --out outputs/pimentel
 python -m ppg Pimentel32 Pimentel32Local Pimentel64 Pimentel64Local --out outputs/ar_local
+python -m ppg Pimentel32Local Pimentel32LocalHP Pimentel64Local Pimentel64LocalHP --out outputs/ar_hp
 python -m unittest discover -s tests -v
 ```
 
@@ -70,6 +72,7 @@ print(weighted.trace["stages"]["fft"])  # 与 B 共用 FFT
 | 学习 Karlen 2013 的三路调制 | [B](ppg/configs/papers/B.json) · [调制实现](ppg/extraction/modulation.py) · [Smart Fusion](ppg/fusion/smart_fusion.py) |
 | 学习 Pimentel 2017 核心算法 | [Pimentel32](ppg/configs/papers/Pimentel32.json) · [Pimentel64](ppg/configs/papers/Pimentel64.json) · [Burg](ppg/estimation/burg.py) · [SQI](ppg/quality/pimentel.py) · [替代检测器与复现边界](docs/papers.md) |
 | 避免截断斜坡被选作呼吸峰 | [Pimentel32Local](ppg/configs/experiments/Pimentel32Local.json) · [Pimentel64Local](ppg/configs/experiments/Pimentel64Local.json) · [同窗验证](docs/validation.md#ar-局部峰实验) |
+| 评估带内低频误选 | [32 秒高通](ppg/configs/experiments/Pimentel32LocalHP.json) · [64 秒高通](ppg/configs/experiments/Pimentel64LocalHP.json) · [离线配对实验](docs/experiments.md#调制高通与局部峰) · [39 条验证](docs/validation.md#ar-局部峰与高通) |
 | 排查平线、漏搏、多候选峰 | [F、R、C 和组合](ppg/configs/experiments) · [回补逻辑](ppg/beat_detection/recovery.py) |
 | 对比频谱权重 | [RQI](ppg/quality/indices.py) · [权重公式](ppg/fusion/weights.py) · [频谱融合](ppg/fusion/spectral.py) |
 | 尝试 MSPTD 接呼吸率 | [MSPTD_RR](ppg/configs/experiments/MSPTD_RR.json) 仅作接口实验 |
